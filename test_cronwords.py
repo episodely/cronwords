@@ -37,3 +37,44 @@ def test_cli_error_exit_code(capsys):
     from cronwords import main
     assert main(["99 * * * *"]) == 1
     assert "error" in capsys.readouterr().err
+
+# --- regression tests for the 0.2.0 hardening pass ---
+
+def test_step_leading_zeros_normalised():
+    assert explain("*/007 * * * *") == "every 7 minutes"
+
+def test_step_one_collapses():
+    assert explain("*/01 * * * *") == "every minute"
+    assert explain("*/1 * * * *") == "every minute"
+
+def test_minute_leading_zeros_normalised():
+    assert explain("007 * * * *") == "at minute 7 of every hour"
+
+def test_minute_range_has_unit_prefix():
+    assert explain("1-5 9 * * *") == "at minute 1 through 5, during hour 9 every day"
+
+def test_minute_list_unchanged():
+    assert explain("0,30 9 * * *") == "at minute 0 and 30, during hour 9 every day"
+
+def test_step_in_range_normalised():
+    assert explain("0 9-17/02 * * *") == "at minute 0, every 2 hours from 9 through 17 every day"
+
+@pytest.mark.parametrize("expr,expected", [
+    ("@YEARLY", "at 00:00 on the 1st of the month in January"),
+    ("@daily", "at 00:00 every day"),
+    ("@Weekly", "at 00:00 on Sunday"),
+    ("@monthly", "at 00:00 on the 1st of the month"),
+])
+def test_special_aliases(expr, expected):
+    assert explain(expr) == expected
+
+def test_tab_separated_fields():
+    assert explain("0\t0\t*\t*\t*") == "at 00:00 every day"
+
+@pytest.mark.parametrize("bad", [
+    "@reboot", "*/60 * * * * *", "0 0 * FOO *", "0 0 * * FUNDAY", "0 0 0 * *",
+    "0 0 1 0 *", "5/0 * * * *", "*/* * * * *", "1- * * * *", "*/-5 * * * *",
+])
+def test_more_invalid_inputs(bad):
+    with pytest.raises(ValueError):
+        explain(bad)
