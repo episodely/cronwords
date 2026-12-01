@@ -36,7 +36,8 @@ def _field(f, lo, hi, alias, name_fn, unit):
         if base == "*":
             if not step:
                 return None
-            parts.append(f"every {step} {unit}s" if step != "1" else f"every {unit}")
+            si = int(step)
+            parts.append(f"every {si} {unit}s" if si != 1 else f"every {unit}")
             continue
         if "-" in base:
             a, b = (_num(x, alias) for x in base.split("-"))
@@ -46,7 +47,7 @@ def _field(f, lo, hi, alias, name_fn, unit):
             if a > b:
                 raise ValueError(f"range start is after end: {base}")
             rng = f"{name_fn(a)} through {name_fn(b)}"
-            parts.append(f"every {step} {unit}s from {rng}" if step else rng)
+            parts.append(f"every {int(step)} {unit}s from {rng}" if step else rng)
         else:
             v = _num(base, alias)
             if not lo <= v <= hi and not (alias is ALIAS_D and v == 7):
@@ -71,10 +72,10 @@ def explain(expr):
         pm = _field(mi, 0, 59, {}, str, "minute")
         ph = _field(ho, 0, 23, {}, str, "hour")
         if pm is None and ph is None: when = "every minute"
-        elif ph is None and mi.isdigit(): when = f"at minute {mi} of every hour"
+        elif ph is None and mi.isdigit(): when = f"at minute {int(mi)} of every hour"
         elif ph is None: when = pm
         elif pm is None: when = f"every minute during hour {ph}" if not ho.isdigit() else f"every minute from {int(ho):02d}:00 to {int(ho):02d}:59"
-        else: when = (f"at minute {pm}" if mi.replace(",", "").isdigit() else pm) + (f", {ph}" if ph.startswith("every") else f", during hour {ph}")
+        else: when = (pm if pm.startswith("every") else f"at minute {pm}") + (f", {ph}" if ph.startswith("every") else f", during hour {ph}")
     out = [when]
     d = _field(dom, 1, 31, {}, _ordinal_wrap, "day")
     w = _field(dow, 0, 7, ALIAS_D, lambda v: DAYS[v % 7], "day")
